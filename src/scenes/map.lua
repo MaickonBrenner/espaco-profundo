@@ -99,6 +99,14 @@ function Map.draw()
                 end
             end
 
+            -- Estruturas fixas (garagens estacionárias)
+            if chunk.structures then
+                for _, e in ipairs(chunk.structures) do
+                    love.graphics.setColor(0.6, 0.6, 0.6)
+                    love.graphics.rectangle("fill", drawX + (e.x * scale), drawY + (e.y * scale), math.max(e.w * scale, 8), math.max(e.h * scale, 6))
+                end
+            end
+
             -- Estrela do Sistema (Khorus)
             if chunk.systemStar then
                 local s = chunk.systemStar

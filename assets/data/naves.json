@@ -1,7 +1,8 @@
 [
   {
     "nome": "Starter-Mk1",
-    "descricao": "Nave inicial. Valores idênticos aos que estavam fixos no código.",
+    "descricao": "Nave de partida da colônia Karone. Simples, confiável e econômica.",
+    "preco": 0,
     "aceleracao": 300,
     "velocidade_max": 400,
     "atrito": 0.98,
@@ -25,7 +26,8 @@
   },
   {
     "nome": "Starter-Mk2",
-    "descricao": "Evolução da Mk1: asas maiores, motores duplos e tanque ampliado. (valores provisórios)",
+    "descricao": "Evolução da Mk1, com asas ampliadas, motores duplos e um tanque maior.",
+    "preco": 1500,
     "aceleracao": 340,
     "velocidade_max": 440,
     "atrito": 0.98,
@@ -50,7 +52,8 @@
   },
   {
     "nome": "Sprinter",
-    "descricao": "Casco fino e resistente, tanque grande, gasta muito combustível. Desbloqueia o V.E.G.A.",
+    "descricao": "Casco reforçado e tanque enorme, mas pesada e sedenta de combustível. Desbloqueia o V.E.G.A.",
+    "requisito": "Desbloqueada ao avançar na história.",
     "aceleracao": 100,
     "velocidade_max": 300,
     "atrito": 0.98,

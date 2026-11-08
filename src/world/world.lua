@@ -25,6 +25,13 @@ local function distancia(x1, y1, x2, y2)
     return math.sqrt((x1 - x2)^2 + (y1 - y2)^2)
 end
 
+-- Distância de um ponto até a borda de um retângulo (0 se estiver dentro)
+local function distanciaRetangulo(px, py, rx, ry, rw, rh)
+    local dx = math.max(rx - px, 0, px - (rx + rw))
+    local dy = math.max(ry - py, 0, py - (ry + rh))
+    return math.sqrt(dx * dx + dy * dy)
+end
+
 -- Percorre o chunk atual e os 8 ao redor, chamando fn(chunk, offsetX, offsetY).
 -- Se fn retornar algo diferente de nil/false, a busca para e esse valor é devolvido.
 local function percorrerChunksProximos(playerX, playerY, fn)
@@ -141,6 +148,14 @@ function World.getRadarObjects(playerX, playerY, raioMaximo)
             registrar(ast, "ASTEROIDE", offX, offY)
         end
 
+        -- 5. Verifica Estruturas fixas (garagens estacionárias)
+        for _, estrutura in ipairs(chunk.structures or {}) do
+            local dist = distanciaRetangulo(playerX, playerY, offX + estrutura.x, offY + estrutura.y, estrutura.w, estrutura.h)
+            if dist <= raioMaximo then
+                table.insert(radarItens, { name = estrutura.name, type = "BASE", dist = math.floor(dist) })
+            end
+        end
+
         return nil -- continua varrendo os demais chunks
     end)
 
@@ -150,6 +165,39 @@ function World.getRadarObjects(playerX, playerY, raioMaximo)
     end)
 
     return radarItens
+end
+
+-- Retorna a estrutura/planeta/estação com garagem ao alcance
+-- (estruturas.json: "temGaragem"; estações: Config.world.stations.temGaragem)
+function World.checkGarageProximity(playerX, playerY)
+    return percorrerChunksProximos(playerX, playerY, function(chunk, offX, offY)
+        for _, estrutura in ipairs(chunk.structures or {}) do
+            if estrutura.hasGarage then
+                local dist = distanciaRetangulo(playerX, playerY, offX + estrutura.x, offY + estrutura.y, estrutura.w, estrutura.h)
+                if dist < estrutura.interactRange then
+                    return estrutura
+                end
+            end
+        end
+
+        for _, planet in ipairs(chunk.planets) do
+            if planet.hasGarage then
+                local dist = distancia(playerX, playerY, offX + planet.x, offY + planet.y)
+                if dist < planet.radius + planet.interactRange then
+                    return planet
+                end
+            end
+        end
+
+        for _, station in ipairs(chunk.stations) do
+            if station.hasGarage then
+                local dist = distancia(playerX, playerY, offX + station.x, offY + station.y)
+                if dist < station.radius + station.interactRange then
+                    return station
+                end
+            end
+        end
+    end)
 end
 
 function World.checkStationProximity(playerX, playerY)
@@ -215,6 +263,16 @@ function World.draw(playerX, playerY)
             love.graphics.circle("line", worldOffsetX + ast.x, worldOffsetY + ast.y, ast.radius)
             love.graphics.setColor(1, 1, 1, 0.8)
             love.graphics.print(ast.name, worldOffsetX + ast.x - 35, worldOffsetY + ast.y - ast.radius - 18)
+        end
+
+        -- Estruturas fixas (retângulo cinza)
+        for _, estrutura in ipairs(chunk.structures or {}) do
+            love.graphics.setColor(estrutura.color)
+            love.graphics.rectangle("fill", worldOffsetX + estrutura.x, worldOffsetY + estrutura.y, estrutura.w, estrutura.h)
+            love.graphics.setColor(0.8, 0.8, 0.8)
+            love.graphics.rectangle("line", worldOffsetX + estrutura.x, worldOffsetY + estrutura.y, estrutura.w, estrutura.h)
+            love.graphics.setColor(1, 1, 1)
+            love.graphics.print(estrutura.name, worldOffsetX + estrutura.x, worldOffsetY + estrutura.y - 20)
         end
 
         return nil -- continua desenhando os demais chunks

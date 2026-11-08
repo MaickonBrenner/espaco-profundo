@@ -1,0 +1,16 @@
+{
+  "estruturas": [
+    {
+      "nome": "Base Alfa",
+      "chunk": { "x": 0, "y": 0 },
+      "posicao": { "x": 700, "y": 500 },
+      "largura": 220,
+      "altura": 120,
+      "cor": [0.5, 0.5, 0.5],
+      "temGaragem": true,
+      "inicio": true,
+      "bloqueiaPlanetas": true,
+      "alcanceInteracao": 80
+    }
+  ]
+}

@@ -61,12 +61,14 @@ local function adicionarCorpoFixo(chunkData, fixo)
         x = fixo.posicao.x,
         y = fixo.posicao.y,
         radius = fixo.raio,
+        id = "fixo:" .. fixo.nome,
         name = fixo.nome,
         type = fixo.tipo,
         color = valor(fixo, def, "cor"),
         interactRange = valor(fixo, def, "alcanceInteracao") or 60,
         seedAltitude = fixo.seedAltitude or 1,
         seedHumidity = fixo.seedHumidity or 1,
+        hasGarage = valor(fixo, def, "temGaragem") or false,
     }
 
     if def.categoria == "estrela" then
@@ -79,7 +81,7 @@ local function adicionarCorpoFixo(chunkData, fixo)
     end
 end
 
-local function gerarPlanetaAleatorio(chunkData)
+local function gerarPlanetaAleatorio(chunkData, chunkX, chunkY)
     local geracao = Catalog.planetas.geracao
     local def = escolherPorPeso(Catalog.planetasSorteaveis)
 
@@ -94,6 +96,7 @@ local function gerarPlanetaAleatorio(chunkData)
         x = x,
         y = y,
         radius = radius,
+        id = chunkX .. "," .. chunkY .. ":p1",  -- ID estável (usado no save de explorados)
         name = nome,
         type = def.tipo,
         color = def.cor,
@@ -104,7 +107,7 @@ local function gerarPlanetaAleatorio(chunkData)
     })
 end
 
-local function gerarAsteroides(chunkData)
+local function gerarAsteroides(chunkData, chunkX, chunkY)
     local geracao = Catalog.asteroides.geracao
     local margem = geracao.margem
     local numAsteroids = sortear(geracao.quantidade)
@@ -127,6 +130,7 @@ local function gerarAsteroides(chunkData)
             radius = radius,
             vx = math.cos(angle) * speed,
             vy = math.sin(angle) * speed,
+            id = chunkX .. "," .. chunkY .. ":a" .. i,  -- ID estável (usado no save de explorados)
             name = nome,
             type = def.tipo,
             color = def.cor,
@@ -138,12 +142,36 @@ local function gerarAsteroides(chunkData)
     end
 end
 
+-- Estrutura retangular fixa (ex: garagem estacionária). Não consome sorteios.
+local function criarEstrutura(e)
+    assert(type(e.largura) == "number" and type(e.altura) == "number",
+        "Estrutura '" .. tostring(e.nome) .. "' precisa de 'largura' e 'altura' numéricas")
+
+    if e.posicao.x + e.largura > Generator.chunkSize or e.posicao.y + e.altura > Generator.chunkSize then
+        print("Aviso: a estrutura '" .. e.nome .. "' ultrapassa o limite do setor (" .. Generator.chunkSize .. ")")
+    end
+
+    return {
+        id = "estrutura:" .. e.nome,
+        name = e.nome,
+        type = "BASE",
+        x = e.posicao.x,
+        y = e.posicao.y,
+        w = e.largura,
+        h = e.altura,
+        color = e.cor or {0.5, 0.5, 0.5},
+        hasGarage = e.temGaragem or false,
+        interactRange = e.alcanceInteracao or 80,
+    }
+end
+
 function Generator.generateChunk(chunkX, chunkY)
     local chunkData = {
         stars = {},
         planets = {},
         stations = {},
         asteroids = {},
+        structures = {},  -- Estruturas fixas (garagens estacionárias)
         systemStar = nil -- Estrela central do sistema, se houver neste chunk
     }
 
@@ -157,6 +185,16 @@ function Generator.generateChunk(chunkX, chunkY)
         if fixo.chunk.x == chunkX and fixo.chunk.y == chunkY then
             adicionarCorpoFixo(chunkData, fixo)
             if fixo.bloqueiaPlanetas then
+                bloqueiaPlanetas = true
+            end
+        end
+    end
+
+    -- Estruturas fixas definidas em estruturas.json (garagens estacionárias)
+    for _, e in ipairs(Catalog.estruturas) do
+        if e.chunk.x == chunkX and e.chunk.y == chunkY then
+            table.insert(chunkData.structures, criarEstrutura(e))
+            if e.bloqueiaPlanetas then
                 bloqueiaPlanetas = true
             end
         end
@@ -177,7 +215,7 @@ function Generator.generateChunk(chunkX, chunkY)
     -- Planetas (raros; tipo sorteado pelo "peso" de cada um em planetas.json)
     -- Chunks com corpo fixo marcado como "bloqueiaPlanetas" não recebem planetas aleatórios
     if not bloqueiaPlanetas and math.random() > 1 - Catalog.planetas.geracao.chance then
-        gerarPlanetaAleatorio(chunkData)
+        gerarPlanetaAleatorio(chunkData, chunkX, chunkY)
     end
 
     -- Estações Espaciais
@@ -188,12 +226,13 @@ function Generator.generateChunk(chunkX, chunkY)
             y = math.random(cfgEst.margem, Generator.chunkSize - cfgEst.margem),
             radius = cfgEst.raio,
             interactRange = cfgEst.alcanceInteracao,
+            hasGarage = cfgEst.temGaragem or false,
             name = cfgEst.prefixo .. " " .. sortear(cfgEst.numero)
         })
     end
 
     -- Asteroides Viajantes
-    gerarAsteroides(chunkData)
+    gerarAsteroides(chunkData, chunkX, chunkY)
 
     return chunkData
 end

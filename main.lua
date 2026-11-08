@@ -5,7 +5,7 @@ local DataLoader = require("src.core.data_loader")
 
 function love.load()
     -- Carrega os JSONs logo de início: se algum estiver com erro, o jogo avisa na hora
-    DataLoader.preload({ "planetas", "asteroides", "naves" })
+    DataLoader.preload({ "planetas", "asteroides", "naves", "estruturas" })
     Session.load()
     SceneManager.switch("menu")
 end

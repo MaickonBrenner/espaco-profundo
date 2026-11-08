@@ -39,10 +39,22 @@ local function limitar(v)
     return math.max(0, math.min(1, v))
 end
 
--- Converte a altitude (0 a 1) numa cor usando a paleta do tipo.
--- "camadas": a primeira camada cujo "ate" é maior que a altitude vence (sem "ate" = padrão).
--- "gradiente": tom de cinza = base + altitude * fator, somado a uma "tinta" por canal.
--- A umidade (hum) ainda não é usada por nenhuma paleta; fica disponível para camadas futuras.
+-- Uma camada vale para este ponto se passar em todas as condições que ela define:
+--   "ate"        -> altitude menor que o valor
+--   "umidadeMin" -> umidade maior ou igual ao valor
+--   "umidadeMax" -> umidade menor que o valor
+local function camadaServe(camada, alt, hum)
+    if camada.ate and alt >= camada.ate then return false end
+    if camada.umidadeMin and hum < camada.umidadeMin then return false end
+    if camada.umidadeMax and hum >= camada.umidadeMax then return false end
+    return true
+end
+
+-- Converte altitude e umidade (0 a 1) numa cor usando a paleta do tipo.
+-- "camadas": vence a PRIMEIRA camada da lista que servir (coloque as mais específicas antes).
+--            Se nenhuma servir, usa a cor da última camada.
+-- "gradiente": tom de cinza = base + altitude * fator, somado a uma "tinta" por canal
+--              e, opcionalmente, a "tintaUmidade" multiplicada pela umidade.
 local function corDoBioma(superficie, alt, hum)
     if not superficie then
         return {1, 1, 1}
@@ -51,15 +63,20 @@ local function corDoBioma(superficie, alt, hum)
     if superficie.modo == "gradiente" then
         local tom = superficie.base + alt * superficie.fator
         local tinta = superficie.tinta or {0, 0, 0}
-        return { limitar(tom + tinta[1]), limitar(tom + tinta[2]), limitar(tom + tinta[3]) }
+        local tintaUmida = superficie.tintaUmidade or {0, 0, 0}
+        return {
+            limitar(tom + tinta[1] + tintaUmida[1] * hum),
+            limitar(tom + tinta[2] + tintaUmida[2] * hum),
+            limitar(tom + tinta[3] + tintaUmida[3] * hum),
+        }
     end
 
     for _, camada in ipairs(superficie.camadas) do
-        if not camada.ate or alt < camada.ate then
+        if camadaServe(camada, alt, hum) then
             return camada.cor
         end
     end
-    return {1, 1, 1}
+    return superficie.camadas[#superficie.camadas].cor
 end
 
 function Scanner.gerarSuperficie()

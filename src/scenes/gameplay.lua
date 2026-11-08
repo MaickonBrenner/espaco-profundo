@@ -5,6 +5,7 @@ local SceneManager = require("src.core.scene_manager")
 local Camera = require("src.core.camera")
 local Player = require("src.entities.player")
 local World = require("src.world.world")
+local Catalog = require("src.world.catalog")
 local Economy = require("src.systems.economy")
 local HUD = require("src.ui.hud")
 local RadarPanel = require("src.ui.radar_panel")
@@ -15,6 +16,7 @@ local Gameplay = {}
 -- Estado exclusivo desta cena
 local alvoPerto = nil        -- Para interação restrita (Tecla E)
 local stationPerto = nil     -- Para reparo restrito (Tecla R)
+local garagePerto = nil      -- Para acessar a garagem (Tecla G)
 local radarLista = {}        -- Varredura de longo alcance do radar
 local mensagemEstacao = ""
 local mensagemTimer = 0
@@ -29,6 +31,13 @@ function Gameplay.load()
     Player.load(Session.data.shipModel)
     Camera.load()
     World.load()
+
+    -- Nasce na estrutura marcada com "inicio": true em estruturas.json
+    local inicioX, inicioY = Catalog.getPontoInicial()
+    if inicioX then
+        Player.x, Player.y = inicioX, inicioY
+        Camera.x, Camera.y = inicioX, inicioY
+    end
 end
 
 function Gameplay.update(dt)
@@ -39,6 +48,7 @@ function Gameplay.update(dt)
     -- Interação imediata (curto alcance)
     alvoPerto = World.checkPlanetProximity(Player.x, Player.y)
     stationPerto = World.checkStationProximity(Player.x, Player.y)
+    garagePerto = World.checkGarageProximity(Player.x, Player.y)
     
     -- Radar de longo alcance (detecta objetos num raio de X pixels)
     radarLista = World.getRadarObjects(Player.x, Player.y, Config.radar.range)
@@ -63,7 +73,13 @@ function Gameplay.draw()
 
     -- Aviso de Interação (Curto alcance para escaneamento com E)
     if alvoPerto then
-        Prompt.draw("Pressione [E] para Escanear: " .. alvoPerto.name, Config.colors.scanPrompt, 90)
+        local explorado = (alvoPerto.id and Session.isExplored(alvoPerto.id)) and " (explorado)" or ""
+        Prompt.draw("Pressione [E] para Escanear: " .. alvoPerto.name .. explorado, Config.colors.scanPrompt, 90)
+    end
+
+    -- Aviso de Garagem próxima (Tecla G)
+    if garagePerto then
+        Prompt.draw("Pressione [G] para Acessar a Garagem: " .. garagePerto.name, Config.colors.garagePrompt, 140)
     end
     
     -- Aviso de Estação Espacial Próxima (Curto alcance para reabastecer com R)
@@ -78,10 +94,13 @@ function Gameplay.keypressed(key)
         SceneManager.switch("map")
 
     elseif key == "e" and alvoPerto then
-        if Economy.scanTarget(alvoPerto, Session.data) then
+        if Economy.scanTarget(alvoPerto, Session) then
             Session.save()
         end
         SceneManager.switch("scanner", alvoPerto)
+
+    elseif key == "g" and garagePerto then
+        SceneManager.switch("garagem", garagePerto)
 
     elseif key == "r" and stationPerto then
         local ok, mensagem = Economy.refuel(Session.data, Player, stationPerto)

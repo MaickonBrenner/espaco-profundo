@@ -1,6 +1,6 @@
 {
   "geracao": {
-    "chance": 0.3,
+    "chance": 0.6,
     "margem": 400,
     "numero": [100, 999]
   },
@@ -9,7 +9,7 @@
     {
       "nome": "Khorus",
       "tipo": "ESTRELA",
-      "chunk": { "x": 10, "y": -10 },
+      "chunk": { "x": 2, "y": -2 },
       "posicao": { "x": 1024, "y": 1024 },
       "raio": 280,
       "cor": [1.0, 0.9, 0.2],
@@ -20,8 +20,8 @@
     {
       "nome": "Karone",
       "tipo": "PLANETOIDE",
-      "chunk": { "x": 8, "y": 7 },
-      "posicao": { "x": 1400, "y": 1200 },
+      "chunk": { "x": -2, "y": 1 },
+      "posicao": { "x": 1200, "y": 900 },
       "raio": 130,
       "cor": [0.55, 0.5, 0.45],
       "bloqueiaPlanetas": true,
@@ -43,7 +43,9 @@
         "camadas": [
           { "ate": 0.2, "cor": [0.1, 0.3, 0.7], "nome": "Pequenos lagos / oceanos rasos" },
           { "ate": 0.3, "cor": [0.8, 0.75, 0.5], "nome": "Praias" },
+          { "ate": 0.6, "umidadeMax": 0.45, "cor": [0.55, 0.55, 0.2], "nome": "Savana / cerrado (região seca)" },
           { "ate": 0.6, "cor": [0.05, 0.5, 0.15], "nome": "Floresta densa verde-escura" },
+          { "ate": 0.8, "umidadeMax": 0.4, "cor": [0.6, 0.65, 0.25], "nome": "Campos secos" },
           { "ate": 0.8, "cor": [0.2, 0.7, 0.25], "nome": "Campos e colinas verdes" },
           { "cor": [0.4, 0.4, 0.4], "nome": "Montanhas rochosas" }
         ]

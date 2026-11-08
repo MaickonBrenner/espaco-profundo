@@ -1,90 +1,38 @@
--- Nave do jogador. Os atributos e o formato vêm de assets/data/naves.json,
+-- Nave do jogador. Os atributos e o formato vêm de assets/data/naves.json (via Ships),
 -- escolhidos pelo nome da nave (Session.data.shipModel).
-local DataLoader = require("src.core.data_loader")
+local Ships = require("src.entities.ships")
 
 local Player = {}
 
--- Valores usados quando a nave não define o campo no naves.json
-local DEFAULTS = {
-    raio = 12,
-    aceleracao = 300,
-    velocidade_max = 400,
-    atrito = 0.98,
-    velocidade_rotacao = 4,
-    tanque = 100,
-    coeficiente_de_consumo = 1.5,  -- combustível gasto por segundo com o motor ligado
-    vida = 100,
-    escudo = 0,
-    armas = false,
-}
+-- Aplica os atributos e o formato de uma nave do naves.json.
+-- manterProporcao: se true, mantém a proporção de combustível/casco ao trocar de nave
+-- (evita reabastecer de graça trocando na garagem).
+function Player.setShip(nomeNave, manterProporcao)
+    local nave = Ships.get(nomeNave)
 
--- Formato usado se a nave não tiver "formato" (mesmo desenho da Starter-Mk1)
-local FORMATO_PADRAO = {
-    cor = {0.2, 0.8, 1},
-    corpo = { {{1.5, 0}, {-1, 1}, {-0.5, 0}, {-1, -1}} },
-    corChama = {1, 0.5, 0},
-    chama = { {{-0.5, 0}, {-1.5, -0.5}, {-1.2, 0}, {-1.5, 0.5}} },
-}
-
-local function buscarNave(nome)
-    local naves = DataLoader.load("naves")
-    for _, nave in ipairs(naves) do
-        if nave.nome == nome then
-            return nave
-        end
+    local propCombustivel, propCasco = 1, 1
+    if manterProporcao and Player.maxFuel and Player.maxHull then
+        propCombustivel = Player.fuel / Player.maxFuel
+        propCasco = Player.hull / Player.maxHull
     end
-    print("Nave '" .. tostring(nome) .. "' não encontrada em naves.json; usando " .. naves[1].nome)
-    return naves[1]
-end
-
-local function campo(nave, nome)
-    if nave[nome] ~= nil then
-        return nave[nome]
-    end
-    return DEFAULTS[nome]
-end
-
--- Converte polígonos em múltiplos do raio ({{x,y},...}) para listas planas em pixels
-local function escalarPoligonos(poligonos, raio)
-    local resultado = {}
-    for _, pontos in ipairs(poligonos or {}) do
-        local plano = {}
-        for _, p in ipairs(pontos) do
-            plano[#plano + 1] = p[1] * raio
-            plano[#plano + 1] = p[2] * raio
-        end
-        resultado[#resultado + 1] = plano
-    end
-    return resultado
-end
-
--- Aplica os atributos e o formato de uma nave do naves.json
-function Player.setShip(nomeNave)
-    local nave = buscarNave(nomeNave)
 
     Player.shipName = nave.nome
-    Player.radius = campo(nave, "raio")
-    Player.acceleration = campo(nave, "aceleracao")
-    Player.maxSpeed = campo(nave, "velocidade_max")
-    Player.friction = campo(nave, "atrito")
-    Player.rotationSpeed = campo(nave, "velocidade_rotacao")
-    Player.fuelBurnRate = campo(nave, "coeficiente_de_consumo")
+    Player.radius = Ships.stat(nave, "raio")
+    Player.acceleration = Ships.stat(nave, "aceleracao")
+    Player.maxSpeed = Ships.stat(nave, "velocidade_max")
+    Player.friction = Ships.stat(nave, "atrito")
+    Player.rotationSpeed = Ships.stat(nave, "velocidade_rotacao")
+    Player.fuelBurnRate = Ships.stat(nave, "coeficiente_de_consumo")
 
     -- Atributos de sobrevivência da nave
-    Player.maxFuel = campo(nave, "tanque")
-    Player.fuel = Player.maxFuel
-    Player.maxHull = campo(nave, "vida")
-    Player.hull = Player.maxHull        -- Integridade estrutural (vida)
-    Player.shield = campo(nave, "escudo")
-    Player.hasWeapons = campo(nave, "armas")
+    Player.maxFuel = Ships.stat(nave, "tanque")
+    Player.fuel = Player.maxFuel * propCombustivel
+    Player.maxHull = Ships.stat(nave, "vida")
+    Player.hull = Player.maxHull * propCasco        -- Integridade estrutural (vida)
+    Player.shield = Ships.stat(nave, "escudo")
+    Player.hasWeapons = Ships.stat(nave, "armas")
 
-    local formato = nave.formato or FORMATO_PADRAO
-    Player.shape = {
-        color = formato.cor or FORMATO_PADRAO.cor,
-        body = escalarPoligonos(formato.corpo or FORMATO_PADRAO.corpo, Player.radius),
-        flameColor = formato.corChama or FORMATO_PADRAO.corChama,
-        flame = escalarPoligonos(formato.chama or {}, Player.radius),
-    }
+    Player.shape = Ships.buildShape(nave)
 end
 
 function Player.load(nomeNave)

@@ -7,11 +7,38 @@ function SaveManager.getDefaultSave()
         money = 100,
         score = 0,
         shipModel = "Starter-Mk1",
+        unlockedShips = { "Starter-Mk1" },  -- Naves liberadas na garagem
+        exploredBodies = {},                -- IDs de planetas/asteroides já escaneados
         inventory = {
             fuel = 100,
             scrap = 0
         }
     }
+end
+
+local function copiar(valor)
+    if type(valor) ~= "table" then
+        return valor
+    end
+    local c = {}
+    for k, v in pairs(valor) do
+        c[k] = copiar(v)
+    end
+    return c
+end
+
+-- Preenche campos que faltam num save antigo com os valores padrão
+-- (listas existentes são mantidas como estão; só tabelas "de campos" são mescladas)
+local function completarPadroes(data, padroes)
+    for chave, padrao in pairs(padroes) do
+        if data[chave] == nil then
+            data[chave] = copiar(padrao)
+        elseif type(padrao) == "table" and type(data[chave]) == "table"
+            and padrao[1] == nil and next(padrao) ~= nil then
+            completarPadroes(data[chave], padrao)
+        end
+    end
+    return data
 end
 
 function SaveManager.loadGame()
@@ -27,12 +54,12 @@ function SaveManager.loadGame()
     end
 
     local data, pos, err = json.decode(contents, 1, nil)
-    if err then
-        print("Erro ao decodificar JSON do save: " .. err)
+    if err or type(data) ~= "table" then
+        print("Erro ao decodificar JSON do save: " .. tostring(err))
         return SaveManager.getDefaultSave()
     end
 
-    return data
+    return completarPadroes(data, SaveManager.getDefaultSave())
 end
 
 function SaveManager.saveGame(data)
