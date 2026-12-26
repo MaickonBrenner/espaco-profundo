@@ -10,10 +10,10 @@ Você vem de uma pequena colonia humana espacial do planetoide Karone.
 A história muda de acordo com as decisões
 
 O que falta?
-- adicionar sol, outros tipos de planetas e adicionar planeta Karone
+- adicionar sol, outros tipos de planetas e adicionar planeta Karone (Feito)
 - radar vira item de upgrade, rover é compravel e melhorável
 - Sistema de rover e coleta
-- Sistema de "garagem" para vizualizar as Naves ()
+- Sistema de "garagem" para visualizar as Naves (Feito)
 - Sistema de vida
 - Sistema de inimigos
 - Sistema de diálogos (baixa)
@@ -55,3 +55,22 @@ Rovers {
 }
 
 Personagens:
+
+Vamos agora a Mecanica dos rover mineradores, o usuario inicia com o SDS-90, rover basico e eficiente.
+Quando o jogador for lançar o rover no planeta ou asteoride terá através de quicktimeevent com as setas do teclado para o rover 
+descer em segurança se o jogador errar, pode danificar ou até perder o rover (existem 3 tentativas ate o rover ser danificado permanentemente e nao é possivel recuperar).
+no scanner informa as condiçoes de pouso, temperatura do planeta.
+A navegação do rover vai em 2d também,podemos aproveitar o mesmo perfil gerado no scanner,so que com o rover digirindo por ela. Vamos adicionar uma barra de automonia, quantidade de itns coletados e uma tecla para puxar  de volta.
+(Aqui entra a parte dos upgrades dos rover: escudo termico nivel 1 ou mais, navegação aquatica, melhorias de velocidade, potencia do mandril, autonomia das baterias eletricas)
+Quando o rover pousar, inicia outro modo de jogo que ele procura areas no mapa onde pode ser extraridos minérios.
+Vamos criar o json para as no rovers as também, da mesma forma que as naves
+rover {
+    - velocidade
+    - vida util
+    - potencia de mandril
+    - vida de broca
+    - autonomia das baterias eletricas
+    - 
+}
+Em resumo:  Adicionar rovers, funções de aprimoramento, mecanica de mineração (vida util da broca, assim como a substituição da mesma, mecanica de conserto (mini game ou puzzel para reparar)
+e Mecanica de ancorar rover no asteroide ou planeta (através de quicktimeevent com as setas do teclado. Não precisa gerar tudo, apenas os arquivos necessparios para modificar no projeto original.

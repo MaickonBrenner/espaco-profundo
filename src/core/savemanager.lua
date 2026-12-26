@@ -9,6 +9,10 @@ function SaveManager.getDefaultSave()
         shipModel = "Starter-Mk1",
         unlockedShips = { "Starter-Mk1" },  -- Naves liberadas na garagem
         exploredBodies = {},                -- IDs de planetas/asteroides já escaneados
+        roverModel = "SDS-90",              -- Rover equipado
+        unlockedRovers = { "SDS-90" },      -- Rovers desbloqueados
+        roverStates = {},                   -- Estado de cada rover (casco, broca, tentativas, melhorias)
+        minerios = {},                      -- Minérios no porão: id -> quantidade
         inventory = {
             fuel = 100,
             scrap = 0

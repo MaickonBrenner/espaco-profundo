@@ -1,0 +1,19 @@
+{
+  "padrao": {
+    "temperatura": 0,
+    "gravidade": 1.0,
+    "escudo_termico": 0,
+    "pousavel": true
+  },
+  "tipos": {
+    "TERRA":      { "temperatura": 15,   "gravidade": 1.0,  "agua": 0.2 },
+    "AGUA":       { "temperatura": 20,   "gravidade": 1.1,  "agua": 0.72 },
+    "MARTE":      { "temperatura": -60,  "gravidade": 0.38 },
+    "VENUS":      { "temperatura": 460,  "gravidade": 0.9,  "escudo_termico": 2 },
+    "MERCURIO":   { "temperatura": 167,  "gravidade": 0.38, "escudo_termico": 1 },
+    "PLUTAO":     { "temperatura": -230, "gravidade": 0.06, "escudo_termico": 1 },
+    "PLANETOIDE": { "temperatura": -20,  "gravidade": 0.2 },
+    "ASTEROIDE":  { "temperatura": -100, "gravidade": 0.02 },
+    "ESTRELA":    { "temperatura": 5500, "gravidade": 28, "pousavel": false, "motivo": "Superfície incandescente: pouso impossível." }
+  }
+}

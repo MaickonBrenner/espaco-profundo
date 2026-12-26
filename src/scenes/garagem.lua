@@ -6,6 +6,8 @@ local SceneManager = require("src.core.scene_manager")
 local Player = require("src.entities.player")
 local Ships = require("src.entities.ships")
 local Economy = require("src.systems.economy")
+local Surface = require("src.world.surface")
+local GaragemRovers = require("src.ui.garagem_rovers")
 
 local Garagem = {}
 
@@ -202,6 +204,7 @@ local function desenharAbaInventario(x, y, w)
         "Créditos: $" .. data.money,
         "Pontuação: " .. data.score,
         "Nave equipada: " .. data.shipModel,
+        "Rover equipado: " .. data.roverModel,
         "Corpos explorados: " .. #data.exploredBodies,
     }
 
@@ -225,20 +228,63 @@ local function desenharAbaInventario(x, y, w)
         local rotulo = ROTULOS_ITENS[chave] or chave
         love.graphics.print(rotulo .. ": " .. tostring(data.inventory[chave]), x, linhaY + i * 24)
     end
+
+    -- Minérios trazidos pelo rover (coluna da direita)
+    local colunaX = x + 420
+    love.graphics.setColor(COR_BORDA)
+    love.graphics.print("--- MINÉRIOS ---", colunaX, y)
+
+    local ids = {}
+    for id in pairs(data.minerios) do
+        ids[#ids + 1] = id
+    end
+    table.sort(ids)
+
+    local total = 0
+    love.graphics.setColor(COR_TEXTO)
+    if #ids == 0 then
+        love.graphics.setColor(COR_INATIVA)
+        love.graphics.print("Nenhum minério no porão.", colunaX, y + 24)
+    end
+    for i, id in ipairs(ids) do
+        local minerio = Surface.getMinerio(id)
+        local valor = (minerio and minerio.valor or 0) * data.minerios[id]
+        total = total + valor
+        love.graphics.print((minerio and minerio.nome or id) .. " x" .. data.minerios[id] .. "  ($" .. valor .. ")", colunaX, y + i * 24)
+    end
+
+    if #ids > 0 then
+        love.graphics.setColor(COR_BORDA)
+        love.graphics.print("Total: $" .. total .. " | [V] Vender todos os minérios", colunaX, y + (#ids + 1) * 24 + 10)
+    end
 end
 
-local function desenharEmBreve(texto)
-    return function(x, y, w)
-        love.graphics.setColor(COR_INATIVA)
-        love.graphics.printf(texto, x, y, w, "left")
+local function teclasInventario(key, aviso)
+    if key == "v" then
+        local ok, msg = Economy.sellOres(Session)
+        aviso(msg)
+        if ok then
+            Session.save()
+        end
+    end
+end
+
+local function teclasNaves(key)
+    local naves = Ships.list()
+    if key == "up" then
+        selecionada = (selecionada - 2) % #naves + 1
+    elseif key == "down" then
+        selecionada = selecionada % #naves + 1
+    elseif key == "return" or key == "kpenter" then
+        acaoNave(naves[selecionada])
     end
 end
 
 local ABAS = {
-    { nome = "NAVES",      draw = desenharAbaNaves },
-    { nome = "INVENTARIO", draw = desenharAbaInventario },
-    { nome = "MELHORIAS",  draw = desenharEmBreve("Em desenvolvimento: aqui você poderá melhorar motor, tanque, casco e escudo da nave.") },
-    { nome = "ROVERS",     draw = desenharEmBreve("Em desenvolvimento: aqui você poderá comprar, melhorar e consertar rovers.") },
+    { nome = "NAVES",      draw = desenharAbaNaves,      keypressed = teclasNaves },
+    { nome = "INVENTARIO", draw = desenharAbaInventario, keypressed = teclasInventario },
+    GaragemRovers.melhorias,
+    GaragemRovers.rovers,
 }
 
 local function desenharAbas(x, y)
@@ -256,20 +302,30 @@ end
 -- Callbacks da cena ----------------------------------------------------------
 
 -- local: planeta ou estação onde fica a garagem (só para mostrar o nome)
-function Garagem.enter(local_)
+-- local_: planeta, estação ou estrutura onde fica a garagem (só para mostrar o nome)
+-- retomar: true ao voltar de outra tela (ex: conserto), mantendo aba e seleção
+function Garagem.enter(local_, retomar)
     Player.vx, Player.vy = 0, 0   -- Nave atracada
-
-    titulo = "GARAGEM" .. (local_ and (" - " .. string.upper(local_.name)) or "")
-    abaAtual = 1
-    mensagem = ""
-    mensagemTimer = 0
     calcularMaximos()
 
-    -- Já abre com a nave equipada selecionada
-    selecionada = 1
-    for i, nave in ipairs(Ships.list()) do
-        if nave.nome == Session.data.shipModel then
-            selecionada = i
+    if not retomar then
+        titulo = "GARAGEM" .. (local_ and (" - " .. string.upper(local_.name)) or "")
+        abaAtual = 1
+        mensagem = ""
+        mensagemTimer = 0
+
+        -- Já abre com a nave equipada selecionada
+        selecionada = 1
+        for i, nave in ipairs(Ships.list()) do
+            if nave.nome == Session.data.shipModel then
+                selecionada = i
+            end
+        end
+    end
+
+    for _, aba in ipairs(ABAS) do
+        if aba.enter then
+            aba.enter(retomar)
         end
     end
 end
@@ -311,7 +367,7 @@ function Garagem.draw()
         love.graphics.print(mensagem, 70, screenH - 105)
     end
     love.graphics.setColor(COR_BORDA)
-    love.graphics.print("Setas Cima/Baixo: Selecionar | Esq/Dir: Trocar aba | [ENTER]: Equipar/Comprar | [ESC]: Sair", 70, screenH - 75)
+    love.graphics.print("Cima/Baixo: Selecionar | Esq/Dir: Trocar aba | [ENTER]: Equipar/Comprar | [ESC]: Sair da Garagem", 70, screenH - 75)
 
     love.graphics.setLineWidth(1)
 end
@@ -319,22 +375,12 @@ end
 function Garagem.keypressed(key)
     if key == "escape" then
         SceneManager.switch("gameplay")
-        return
-    end
-
-    if key == "left" then
+    elseif key == "left" then
         abaAtual = (abaAtual - 2) % #ABAS + 1
     elseif key == "right" then
         abaAtual = abaAtual % #ABAS + 1
-    elseif abaAtual == 1 then
-        local naves = Ships.list()
-        if key == "up" then
-            selecionada = (selecionada - 2) % #naves + 1
-        elseif key == "down" then
-            selecionada = selecionada % #naves + 1
-        elseif key == "return" or key == "kpenter" then
-            acaoNave(naves[selecionada])
-        end
+    elseif ABAS[abaAtual].keypressed then
+        ABAS[abaAtual].keypressed(key, mostrarMensagem)
     end
 end
 

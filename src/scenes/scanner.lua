@@ -1,19 +1,24 @@
 -- Cena: Scanner de superfície de planetas/asteroides (antigo estado "PLANET_SCANNER")
--- As paletas de cores de cada tipo ficam em assets/data/planetas.json e asteroides.json
+-- Mostra o terreno, as condições de pouso e permite lançar o rover.
+-- O terreno vem de src/world/surface.lua; as condições, de assets/data/condicoes.json
 local SceneManager = require("src.core.scene_manager")
-local Catalog = require("src.world.catalog")
+local Session = require("src.core.session")
+local Rovers = require("src.entities.rovers")
+local Surface = require("src.world.surface")
 
 local Scanner = {}
 
-local TAMANHO_BLOCO = 16
-local LARGURA_MAPA = 200
-local ALTURA_MAPA = 150
+local TAMANHO_BLOCO = Surface.TILE
+local velocidadeCamera = 400
 
 local cameraX = 0
 local cameraY = 0
-local velocidadeCamera = 400
-local mapaBiomas = {}
+local superficie = nil
+local condicoes = nil
 local nomeAlvo = nil
+local alvoAtual = nil
+local mensagem = ""
+local mensagemTimer = 0
 
 Scanner.sementeAltitude = 0
 Scanner.sementeHumidade = 0
@@ -26,83 +31,22 @@ function Scanner.load(alt, hum, tipo)
     
     cameraX = 0
     cameraY = 0
-    Scanner.gerarSuperficie()
+    superficie = Surface.gerar(Scanner.sementeAltitude, Scanner.sementeHumidade, Scanner.tipoAlvo)
+    condicoes = Surface.getCondicoes(Scanner.tipoAlvo)
 end
 
 -- Chamado pelo SceneManager ao entrar na cena: recebe o alvo escaneado
 function Scanner.enter(alvo)
+    alvoAtual = alvo
     nomeAlvo = alvo.name
+    mensagem = ""
+    mensagemTimer = 0
     Scanner.load(alvo.seedAltitude, alvo.seedHumidity, alvo.type)
 end
 
-local function limitar(v)
-    return math.max(0, math.min(1, v))
-end
-
--- Uma camada vale para este ponto se passar em todas as condições que ela define:
---   "ate"        -> altitude menor que o valor
---   "umidadeMin" -> umidade maior ou igual ao valor
---   "umidadeMax" -> umidade menor que o valor
-local function camadaServe(camada, alt, hum)
-    if camada.ate and alt >= camada.ate then return false end
-    if camada.umidadeMin and hum < camada.umidadeMin then return false end
-    if camada.umidadeMax and hum >= camada.umidadeMax then return false end
-    return true
-end
-
--- Converte altitude e umidade (0 a 1) numa cor usando a paleta do tipo.
--- "camadas": vence a PRIMEIRA camada da lista que servir (coloque as mais específicas antes).
---            Se nenhuma servir, usa a cor da última camada.
--- "gradiente": tom de cinza = base + altitude * fator, somado a uma "tinta" por canal
---              e, opcionalmente, a "tintaUmidade" multiplicada pela umidade.
-local function corDoBioma(superficie, alt, hum)
-    if not superficie then
-        return {1, 1, 1}
-    end
-
-    if superficie.modo == "gradiente" then
-        local tom = superficie.base + alt * superficie.fator
-        local tinta = superficie.tinta or {0, 0, 0}
-        local tintaUmida = superficie.tintaUmidade or {0, 0, 0}
-        return {
-            limitar(tom + tinta[1] + tintaUmida[1] * hum),
-            limitar(tom + tinta[2] + tintaUmida[2] * hum),
-            limitar(tom + tinta[3] + tintaUmida[3] * hum),
-        }
-    end
-
-    for _, camada in ipairs(superficie.camadas) do
-        if camadaServe(camada, alt, hum) then
-            return camada.cor
-        end
-    end
-    return superficie.camadas[#superficie.camadas].cor
-end
-
-function Scanner.gerarSuperficie()
-    mapaBiomas = {}
-
-    local superficie = Catalog.getSuperficie(Scanner.tipoAlvo)
-    
-    local offsetXAlt = Scanner.sementeAltitude % 1000
-    local offsetYAlt = (Scanner.sementeAltitude / 2) % 1000
-    local offsetXHum = Scanner.sementeHumidade % 1000
-    local offsetYHum = (Scanner.sementeHumidade / 2) % 1000
-
-    for y = 1, ALTURA_MAPA do
-        mapaBiomas[y] = {}
-        for x = 1, LARGURA_MAPA do
-            local nx = (x + offsetXAlt) / 40.0
-            local ny = (y + offsetYAlt) / 40.0
-            local alt = love.math.noise(nx, ny)
-            
-            local hx = (x + offsetXHum) / 40.0
-            local hy = (y + offsetYHum) / 40.0
-            local hum = love.math.noise(hx, hy)
-            
-            mapaBiomas[y][x] = corDoBioma(superficie, alt, hum)
-        end
-    end
+local function mostrarMensagem(texto)
+    mensagem = texto
+    mensagemTimer = 4
 end
 
 function Scanner.update(dt)
@@ -119,13 +63,20 @@ function Scanner.update(dt)
         cameraY = cameraY + velocidadeCamera * dt
     end
 
-    local larguraMundo = LARGURA_MAPA * TAMANHO_BLOCO
-    local alturaMundo = ALTURA_MAPA * TAMANHO_BLOCO
+    local larguraMundo = superficie.largura * TAMANHO_BLOCO
+    local alturaMundo = superficie.altura * TAMANHO_BLOCO
     local larguraTela = love.graphics.getWidth()
     local alturaTela = love.graphics.getHeight()
 
     cameraX = math.max(0, math.min(cameraX, larguraMundo - larguraTela))
     cameraY = math.max(0, math.min(cameraY, alturaMundo - alturaTela))
+
+    if mensagemTimer > 0 then
+        mensagemTimer = mensagemTimer - dt
+        if mensagemTimer <= 0 then
+            mensagem = ""
+        end
+    end
 end
 
 function Scanner.draw()
@@ -134,29 +85,60 @@ function Scanner.draw()
     love.graphics.push()
     love.graphics.translate(-cameraX, -cameraY)
     
-    for y = 1, #mapaBiomas do
-        for x = 1, #mapaBiomas[y] do
-            local cor = mapaBiomas[y][x]
+    for y = 1, superficie.altura do
+        for x = 1, superficie.largura do
+            local cor = superficie.cores[y][x]
             love.graphics.setColor(cor[1], cor[2], cor[3])
             love.graphics.rectangle("fill", (x - 1) * TAMANHO_BLOCO, (y - 1) * TAMANHO_BLOCO, TAMANHO_BLOCO, TAMANHO_BLOCO)
         end
     end
     
     love.graphics.pop()
+
+    -- Dados do rover equipado e condições de pouso
+    local data = Session.data
+    local estado = Rovers.state(data, data.roverModel)
+    local stats = Rovers.stats(data, data.roverModel)
+    local podePousar, motivo = Rovers.podePousar(data, data.roverModel, condicoes)
     
     -- HUD do Computador de Bordo
     love.graphics.setColor(0, 0, 0, 0.8)
-    love.graphics.rectangle("fill", 10, 10, 520, 80)
+    love.graphics.rectangle("fill", 10, 10, 600, 150)
     
     love.graphics.setColor(0, 1, 0)
     love.graphics.print("ANÁLISE DE SUPERFÍCIE: " .. (nomeAlvo or "Desconhecido"), 20, 20)
-    love.graphics.print("Setas: Mover visor | [ESC/BACKSPACE]: Retornar ao Espaço", 20, 40)
+    love.graphics.print("Setas: Mover visor | [ENTER]: Lançar rover | [ESC/BACKSPACE]: Retornar ao Espaço", 20, 40)
     love.graphics.print("CLASSE: " .. Scanner.tipoAlvo .. " | ALT: " .. Scanner.sementeAltitude .. " | HUM: " .. Scanner.sementeHumidade, 20, 60)
+    love.graphics.print(string.format("TEMP: %d C | GRAV: %.2f g | ÁGUA: %s",
+        condicoes.temperatura, condicoes.gravidade, condicoes.agua and "sim" or "não"), 20, 80)
+
+    love.graphics.print(string.format("ROVER: %s | Casco %d/%d | Broca %d/%d | Pousos de emergência: %d",
+        stats.nome, math.floor(estado.casco), stats.vidaUtil, math.floor(estado.broca), stats.vidaBroca, estado.tentativas), 20, 100)
+
+    if podePousar then
+        love.graphics.setColor(0.3, 1, 0.3)
+        love.graphics.print("POUSO: LIBERADO", 20, 120)
+    else
+        love.graphics.setColor(1, 0.4, 0.3)
+        love.graphics.print("POUSO: BLOQUEADO - " .. motivo, 20, 120)
+    end
+
+    if mensagem ~= "" then
+        love.graphics.setColor(1, 1, 0)
+        love.graphics.print(mensagem, 20, 140)
+    end
 end
 
 function Scanner.keypressed(key)
     if key == "escape" or key == "backspace" then
         SceneManager.switch("gameplay")
+    elseif key == "return" or key == "kpenter" then
+        local ok, motivo = Rovers.podePousar(Session.data, Session.data.roverModel, condicoes)
+        if ok then
+            SceneManager.switch("pouso", alvoAtual)
+        else
+            mostrarMensagem(motivo)
+        end
     end
 end
 

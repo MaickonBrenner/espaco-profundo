@@ -6,6 +6,12 @@ local DrawUtils = require("src.ui.draw_utils")
 
 local Menu = {}
 
+local confirmandoReset = false  -- Aguardando confirmação para apagar o progresso
+
+function Menu.enter()
+    confirmandoReset = false
+end
+
 function Menu.draw()
     local alturaTela = love.graphics.getHeight()
     local data = Session.data
@@ -27,11 +33,30 @@ function Menu.draw()
     DrawUtils.centered(txtDinheiro, startY + 95)
     DrawUtils.centered(txtPontos, startY + 120)
     DrawUtils.centered(txtNave, startY + 145)
+
+    love.graphics.setColor(C.muted)
+    DrawUtils.centered("[F9] Apagar progresso", startY + 190)
+    if confirmandoReset then
+        love.graphics.setColor(C.message)
+        DrawUtils.centered("Apagar TODO o progresso? [S] Sim  /  [N] Não", startY + 215)
+    end
 end
 
 function Menu.keypressed(key)
+    if confirmandoReset then
+        if key == "s" then
+            Session.reset()
+            love.event.quit("restart")  -- reinicia o jogo com tudo zerado
+        elseif key == "n" or key == "escape" then
+            confirmandoReset = false
+        end
+        return
+    end
+
     if key == "return" then
         SceneManager.switch("gameplay")
+    elseif key == "f9" then
+        confirmandoReset = true
     end
 end
 

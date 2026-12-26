@@ -1,0 +1,44 @@
+{
+  "melhorias": [
+    {
+      "id": "velocidade",
+      "nome": "Tração reforçada",
+      "descricao": "+15% de velocidade por nível",
+      "max": 3,
+      "custos": [300, 600, 1000],
+      "bonus": 0.15
+    },
+    {
+      "id": "mandril",
+      "nome": "Potência do mandril",
+      "descricao": "+20% de potência de perfuração por nível",
+      "max": 3,
+      "custos": [400, 800, 1300],
+      "bonus": 0.2
+    },
+    {
+      "id": "bateria",
+      "nome": "Baterias elétricas",
+      "descricao": "+25% de autonomia por nível",
+      "max": 3,
+      "custos": [350, 700, 1200],
+      "bonus": 0.25
+    },
+    {
+      "id": "escudo_termico",
+      "nome": "Escudo térmico",
+      "descricao": "+1 nível de proteção térmica por nível",
+      "max": 3,
+      "custos": [800, 1800, 3500],
+      "bonus": 1
+    },
+    {
+      "id": "aquatico",
+      "nome": "Navegação aquática",
+      "descricao": "Permite navegar sobre a água",
+      "max": 1,
+      "custos": [1200],
+      "bonus": 1
+    }
+  ]
+}

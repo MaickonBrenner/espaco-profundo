@@ -84,8 +84,8 @@ function Gameplay.draw()
     
     -- Aviso de Estação Espacial Próxima (Curto alcance para reabastecer com R)
     if stationPerto then
-        Prompt.draw("Pressione [R] para Reabastecer/Reparar ($" .. Config.economy.refuelCost .. ")",
-            Config.colors.stationPrompt, 40)
+        Prompt.draw("[R] Reabastecer ($" .. Config.economy.refuelCost .. ") | [B] Trocar broca do rover ($"
+            .. Economy.precoBroca(true) .. ")", Config.colors.stationPrompt, 40)
     end
 end
 
@@ -104,6 +104,14 @@ function Gameplay.keypressed(key)
 
     elseif key == "r" and stationPerto then
         local ok, mensagem = Economy.refuel(Session.data, Player, stationPerto)
+        mostrarMensagem(mensagem)
+        if ok then
+            Session.save()
+        end
+
+    elseif key == "b" and stationPerto then
+        -- Troca de broca no posto: funciona, mas custa mais que na garagem principal
+        local ok, mensagem = Economy.replaceDrill(Session, Session.data.roverModel, true)
         mostrarMensagem(mensagem)
         if ok then
             Session.save()

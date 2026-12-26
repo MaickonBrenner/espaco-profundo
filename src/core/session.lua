@@ -1,6 +1,7 @@
--- Dados persistentes da sessão (dinheiro, pontos, nave, explorações...).
+-- Dados persistentes da sessão (dinheiro, pontos, nave, rovers, explorações...).
 -- Fonte única de verdade, compartilhada entre as cenas.
 local SaveManager = require("src.core.savemanager")
+local Rovers = require("src.entities.rovers")
 
 local Session = {}
 
@@ -17,6 +18,19 @@ local function contem(lista, valor)
     return false
 end
 
+-- Garante coerência dos dados carregados (saves antigos ou editados à mão)
+local function normalizar()
+    local d = Session.data
+
+    -- A nave equipada sempre conta como desbloqueada
+    Session.unlockShip(d.shipModel)
+
+    -- O rover equipado precisa existir, estar desbloqueado e ter estado
+    d.roverModel = Rovers.get(d.roverModel).nome
+    Session.unlockRover(d.roverModel)
+    Rovers.ensureState(d, d.roverModel)
+end
+
 function Session.load()
     Session.data = SaveManager.loadGame()
 
@@ -25,12 +39,19 @@ function Session.load()
         exploredSet[id] = true
     end
 
-    -- A nave equipada sempre conta como desbloqueada (cobre saves antigos)
-    Session.unlockShip(Session.data.shipModel)
+    normalizar()
 end
 
 function Session.save()
     SaveManager.saveGame(Session.data)
+end
+
+-- Volta o save para os valores iniciais (apaga todo o progresso)
+function Session.reset()
+    Session.data = SaveManager.getDefaultSave()
+    exploredSet = {}
+    normalizar()
+    Session.save()
 end
 
 -- Planetas/asteroides explorados -------------------------------------------
@@ -55,6 +76,18 @@ end
 function Session.unlockShip(nome)
     if not Session.isShipUnlocked(nome) then
         table.insert(Session.data.unlockedShips, nome)
+    end
+end
+
+-- Rovers desbloqueados -----------------------------------------------------
+
+function Session.isRoverUnlocked(nome)
+    return Rovers.isUnlocked(Session.data, nome)
+end
+
+function Session.unlockRover(nome)
+    if not contem(Session.data.unlockedRovers, nome) then
+        table.insert(Session.data.unlockedRovers, nome)
     end
 end
 
